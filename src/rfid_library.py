@@ -7,10 +7,22 @@ import sqlite3
 from pathlib import Path
 from typing import Optional
 
-from src.album_tracklist import build_tracklist_file
+from src.album_tracklist import build_tracklist_file, discover_album_track_order
 
 
 AUDIO_SUFFIXES = {".mp3", ".m4a", ".flac", ".wav", ".ogg"}
+
+
+def clear_library(db_path: Path) -> None:
+    """Remove all tag mappings and album content while preserving the schema."""
+    db_path = db_path.expanduser().resolve()
+    initialize_database(db_path)
+    with sqlite3.connect(db_path) as db:
+        db.execute("PRAGMA foreign_keys = ON")
+        db.execute("DELETE FROM tag_mappings")
+        db.execute("DELETE FROM content_entries")
+        db.execute("DELETE FROM content")
+        db.commit()
 
 
 def normalize_tag_id(tag_id: object) -> str:
@@ -79,22 +91,24 @@ def ensure_tracklist(album_dir: Path) -> Path:
         raise FileNotFoundError(f"Album directory not found: {album_dir}")
 
     tracklist_path = album_dir / "tracklist.txt"
+    discovered_tracks = discover_album_track_order(album_dir)
+    supported_tracks = [
+        track for track in discovered_tracks
+        if track.suffix.lower() in AUDIO_SUFFIXES
+    ]
+    if not supported_tracks:
+        raise FileNotFoundError(f"No supported audio files found in {album_dir}")
+
     tracklist_needs_refresh = True
     if tracklist_path.is_file():
         entries = [
-            Path(line.strip()).expanduser()
+            Path(line.strip()).expanduser().resolve()
             for line in tracklist_path.read_text(encoding="utf-8").splitlines()
             if line.strip()
         ]
-        tracklist_needs_refresh = not entries or any(not entry.is_file() for entry in entries)
+        tracklist_needs_refresh = entries != [track.resolve() for track in supported_tracks]
 
     if tracklist_needs_refresh:
-        audio_files = [
-            path for path in album_dir.iterdir()
-            if path.is_file() and path.suffix.lower() in AUDIO_SUFFIXES
-        ]
-        if not audio_files:
-            raise FileNotFoundError(f"No supported audio files found in {album_dir}")
         build_tracklist_file(album_dir, tracklist_path)
 
     if not tracklist_path.is_file():
@@ -153,7 +167,8 @@ def playlist_for_tag(tag_id: str, db_path: Path) -> Optional[Path]:
     if not row:
         return None
 
-    tracklist_path = Path(row[0]).expanduser().resolve() / "tracklist.txt"
-    if not tracklist_path.is_file():
+    album_dir = Path(row[0]).expanduser().resolve()
+    try:
+        return ensure_tracklist(album_dir)
+    except (FileNotFoundError, OSError):
         return None
-    return tracklist_path

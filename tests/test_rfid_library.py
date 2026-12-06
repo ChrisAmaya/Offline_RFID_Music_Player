@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.rfid_library import normalize_tag_id, playlist_for_tag, register_tag
+from src.rfid_library import clear_library, normalize_tag_id, playlist_for_tag, register_tag
 
 
 class RFIDLibraryTests(unittest.TestCase):
@@ -64,6 +64,42 @@ class RFIDLibraryTests(unittest.TestCase):
             register_tag("789", album_dir, Path(temp_dir) / "library.db")
 
             self.assertEqual(stale.read_text(encoding="utf-8").splitlines(), [str(track.resolve())])
+
+    def test_clear_library_removes_mappings_and_content_but_keeps_schema(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            album_dir = root / "Album"
+            album_dir.mkdir()
+            (album_dir / "01-track.mp3").write_bytes(b"audio")
+            db_path = root / "library.db"
+
+            register_tag("123", album_dir, db_path)
+            clear_library(db_path)
+
+            with sqlite3.connect(db_path) as db:
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM tag_mappings").fetchone()[0], 0)
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM content_entries").fetchone()[0], 0)
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM content").fetchone()[0], 0)
+
+    def test_tracklist_refreshes_when_flac_is_added_to_mp3_album(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            album_dir = Path(temp_dir) / "Mixed Formats"
+            album_dir.mkdir()
+            mp3_track = album_dir / "01-first.mp3"
+            mp3_track.write_bytes(b"audio")
+            db_path = Path(temp_dir) / "library.db"
+
+            register_tag("456", album_dir, db_path)
+            flac_track = album_dir / "02-second.flac"
+            flac_track.write_bytes(b"audio")
+
+            refreshed_tracklist = playlist_for_tag("456", db_path)
+
+            self.assertIsNotNone(refreshed_tracklist)
+            self.assertEqual(
+                refreshed_tracklist.read_text(encoding="utf-8").splitlines(),
+                [str(mp3_track.resolve()), str(flac_track.resolve())],
+            )
 
 
 if __name__ == "__main__":

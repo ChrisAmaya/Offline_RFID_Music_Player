@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build an ordered tracklist file for an album from MP3 metadata."""
+"""Build an ordered tracklist file for a supported audio album."""
 
 from __future__ import annotations
 

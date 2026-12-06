@@ -19,7 +19,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from config.database_config import RFID_LIBRARY_DB_PATH
 from config.logging_config import configure_logging
-from src.rfid_library import playlist_for_tag, register_tag
+from src.rfid_library import clear_library, playlist_for_tag, register_tag
 
 SOCKET_PATH = "/tmp/rfid-mpv.sock"
 logger = logging.getLogger(__name__)
@@ -119,9 +119,20 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Map RFID tags to album playlists and play them")
     parser.add_argument("--db", default=RFID_LIBRARY_DB_PATH, help="SQLite RFID library path")
     parser.add_argument("--register", nargs=2, metavar=("TAG_ID", "ALBUM_DIR"), help="Register a tag-to-album mapping")
+    parser.add_argument("--clear-library", action="store_true", help="Remove all RFID mappings and album content")
     parser.add_argument("--once", action="store_true", help="Read and handle one RFID tag, then exit")
     args = parser.parse_args()
     db_path = Path(args.db).expanduser().resolve()
+
+    if args.clear_library and args.register:
+        print("Use --clear-library by itself or --register, not both", file=sys.stderr)
+        return 2
+
+    if args.clear_library:
+        clear_library(db_path)
+        print(f"Cleared all RFID mappings and album content from {db_path}")
+        logger.info("Cleared RFID library database %s", db_path)
+        return 0
 
     if args.register:
         tag_id, album_dir = args.register
