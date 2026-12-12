@@ -45,52 +45,42 @@ The tracklist generator supports MP3, FLAC, M4A, WAV, and OGG files.
 
 #### Components
 
-| Item | Purpose | Reference |
-|---|---|---|
-| Helping-hand soldering station | Holds parts and magnifies work during soldering | [ZEMBSOYA soldering station](https://www.amazon.ca/dp/B0GYS8CV3F) |
-| Snappable solderable breadboards | Solderable power-distribution sections for a permanent breadboard-style build | [BusBoard SB5](https://www.amazon.ca/dp/B01FL0CYRU) |
-| 40-pin GPIO terminal breakout HAT | Exposes GPIO, 3.3 V, 5 V, GND, and status LEDs through screw terminals | [RPi GPIO breakout HAT](https://www.amazon.ca/dp/B08RDYDG6X) |
-| I2S HiFi DAC HAT | PCM5122/HiFi audio output through RCA or headphone output | [InnoMaker HiFi DAC HAT](https://www.amazon.ca/dp/B07D13QWV9?ref=ppx_yo2ov_dt_b_fed_asin_title) |
-
-#### Additional Components
-
-| Item | Quantity | Purpose |
-|---|---:|---|
-| Raspberry Pi 3B | 1 | Runs the player, RFID reader, controls, SQLite database, and MPV |
-| MFRC522/RC522 RFID reader | 1 | Reads RFID tag IDs over SPI |
-| Normally-open momentary buttons | 4 | Play/pause, next, previous, and shuffle |
-| Shuffle-status LED | 1 | Indicates whether shuffle is enabled |
-| LED resistor | 1 | Limits shuffle LED current to a safe GPIO-compatible level |
-| PCF8591 I2C ADC module | 1 | Reads the potentiometer position with AIN0 |
-| Audio potentiometer | 1 | Controls MPV software volume |
-| Male/female jumper wires | 1 set | Connects modules and controls during breadboard testing |
-| GPIO ribbon cable | 1 | Connects the GPIO breakout HAT to the Pi header if the HAT cannot stack directly |
-| Powered speakers or amplifier | 1 | Converts the DAC audio output to audible sound |
-| RCA or 3.5 mm audio cable | 1 | Carries audio from the DAC to speakers/amplifier |
-| MicroSD card | 1 | Holds Raspberry Pi OS, project code, SQLite, logs, and music |
-| Raspberry Pi 5 V power supply | 1 | Supplies the Pi according to its recommended current requirement |
-| Enclosure | 1 | Protects the Pi, breakout board, DAC, wiring, controls, and buttons |
-| Standoffs and mounting hardware | 1 set | Separates and mechanically supports stacked boards and the enclosure |
-| Ventilation hardware | As needed | Keeps the Pi and DAC within safe operating temperatures |
-| Wire strain relief | As needed | Reduces stress on solder joints and module connectors |
-
-See [docs/GPIO_PINOUT.md](docs/GPIO_PINOUT.md) for the verified BCM and physical pin assignments.
+| Item | Quantity | Purpose | Reference |
+|---|---:|---|---|
+| Raspberry Pi 3B | 1 | Runs the player, RFID reader, controls, SQLite database, and MPV | [Raspberry Pi 3B](https://www.raspberrypi.com/products/raspberry-pi-3-model-b/) |
+| MFRC522/RC522 RFID reader | 1 | Reads RFID tag IDs over SPI | [Amazon.ca search](https://www.amazon.ca/s?k=MFRC522+RC522+RFID+reader) |
+| Normally-open momentary buttons | 4 | Play/pause, next, previous, and shuffle | [Amazon.ca search](https://www.amazon.ca/s?k=normally+open+momentary+push+button) |
+| Shuffle-status LED | 1 | Indicates whether shuffle is enabled | [Amazon.ca search](https://www.amazon.ca/s?k=3mm+LED+resistor+kit) |
+| LED resistor | 1 | Limits shuffle LED current to a safe GPIO-compatible level | [Amazon.ca search](https://www.amazon.ca/s?k=through-hole+resistor+kit) |
+| PCF8591 I2C ADC module | 1 | Reads the potentiometer position with AIN0 | [Amazon.ca search](https://www.amazon.ca/s?k=PCF8591+I2C+ADC+module) |
+| 10 kΩ-style audio potentiometer | 1 | Controls MPV software volume | [Amazon.ca search](https://www.amazon.ca/s?k=10k+audio+potentiometer) |
+| HiFi DAC HAT | 1 | PCM5122/HiFi audio output through RCA or headphone output | [InnoMaker HiFi DAC HAT](https://www.amazon.ca/dp/B07D13QWV9?ref=ppx_yo2ov_dt_b_fed_asin_title) |
+| 40-pin GPIO terminal breakout HAT | 1 | Exposes GPIO, 3.3 V, 5 V, GND, and status LEDs through screw terminals | [RPi GPIO breakout HAT](https://www.amazon.ca/dp/B08RDYDG6X) |
+| Snappable solderable breadboards | 1 or more | Creates solderable power-distribution sections for a permanent breadboard-style build | [BusBoard SB5](https://www.amazon.ca/dp/B01FL0CYRU) |
+| Male/female jumper wires and GPIO ribbon cable | 1 set | Connects modules and exposes Pi GPIO terminals during assembly | [Amazon.ca search](https://www.amazon.ca/s?k=GPIO+ribbon+cable+jumper+wire+kit) |
+| Powered speakers or amplifier | 1 | Converts the DAC audio output to audible sound | [Amazon.ca search](https://www.amazon.ca/s?k=powered+bookshelf+speakers) |
+| RCA or 3.5 mm audio cable | 1 | Carries audio from the DAC to speakers or amplifier | [Amazon.ca search](https://www.amazon.ca/s?k=RCA+audio+cable+3.5mm) |
+| MicroSD card | 1 | Holds Raspberry Pi OS, project code, SQLite, logs, and music | [Raspberry Pi approved SD cards](https://www.raspberrypi.com/products/) |
+| Raspberry Pi 5 V power supply | 1 | Supplies the Pi according to its recommended current requirement | [Raspberry Pi power supplies](https://www.raspberrypi.com/products/) |
+| Enclosure | 1 | Protects the Pi, breakout board, DAC, wiring, controls, and buttons | [Amazon.ca search](https://www.amazon.ca/s?k=Raspberry+Pi+3+enclosure) |
+| Standoffs and mounting hardware | 1 set | Separates and mechanically supports stacked boards and enclosure components | [Amazon.ca search](https://www.amazon.ca/s?k=Raspberry+Pi+standoff+kit) |
+| Ventilation hardware | As needed | Keeps the Pi and DAC within safe operating temperatures | [Amazon.ca search](https://www.amazon.ca/s?k=Raspberry+Pi+heatsink+fan) |
+| Wire strain relief | As needed | Reduces stress on solder joints and module connectors | [Amazon.ca search](https://www.amazon.ca/s?k=wire+strain+relief+cable+gland) |
 
 #### Equipment
 
-| Item | Purpose |
-|---|---|
-| Helping-hand soldering station | Holds and magnifies parts during soldering |
-| Soldering iron and solder | Creates permanent electrical connections |
-| Wire strippers/cutters | Prepares jumper, module, and panel wires |
-| Multimeter | Checks continuity, supply voltage, ground, and short circuits |
-| Raspberry Pi power supply | Powers the Pi during assembly and testing |
-| Screwdriver set | Installs the Pi, breakout board, DAC, and enclosure hardware |
-| Computer with SSH | Runs software setup and serves as the build documentation terminal |
-| Raspberry Pi OS Lite | Operating system for the player |
-| Python 3 virtual environment | Isolates project Python dependencies |
-| MPV | Plays MP3 and FLAC audio through the DAC |
-| SQLite 3 | Stores and inspects RFID tag-to-album mappings |
+| Item | Purpose | Reference |
+|---|---|---|
+| Helping-hand soldering station | Holds and magnifies parts during soldering | [ZEMBSOYA soldering station](https://www.amazon.ca/dp/B0GYS8CV3F) |
+| Soldering iron and solder | Creates permanent electrical connections | [Amazon.ca search](https://www.amazon.ca/s?k=soldering+iron+solder+kit) |
+| Wire strippers/cutters | Prepares jumper, module, and panel wires | [Amazon.ca search](https://www.amazon.ca/s?k=wire+stripper+cutter+kit) |
+| Multimeter | Checks continuity, supply voltage, ground, and short circuits | [Amazon.ca search](https://www.amazon.ca/s?k=digital+multimeter) |
+| Screwdriver set | Installs the Pi, breakout board, DAC, and enclosure hardware | [Amazon.ca search](https://www.amazon.ca/s?k=precision+screwdriver+set) |
+| Computer with SSH | Runs software setup and serves as the build terminal | [OpenSSH](https://www.openssh.com/) |
+| Raspberry Pi OS Lite | Operating system for the player | [Raspberry Pi OS](https://www.raspberrypi.com/software/) |
+| Python 3 virtual environment | Isolates project Python dependencies | [Python](https://www.python.org/) |
+| MPV | Plays MP3 and FLAC audio through the DAC | [MPV](https://mpv.io/) |
+| SQLite 3 | Stores and inspects RFID tag-to-album mappings | [SQLite](https://www.sqlite.org/) |
 
 ## Recommended Flow for Building This Project
 
