@@ -43,6 +43,8 @@ The tracklist generator supports MP3, FLAC, M4A, WAV, and OGG files.
 
 ### Bill of Materials
 
+#### Components
+
 | Item | Purpose | Reference |
 |---|---|---|
 | Helping-hand soldering station | Holds parts and magnifies work during soldering | [ZEMBSOYA soldering station](https://www.amazon.ca/dp/B0GYS8CV3F) |
@@ -50,37 +52,45 @@ The tracklist generator supports MP3, FLAC, M4A, WAV, and OGG files.
 | 40-pin GPIO terminal breakout HAT | Exposes GPIO, 3.3 V, 5 V, GND, and status LEDs through screw terminals | [RPi GPIO breakout HAT](https://www.amazon.ca/dp/B08RDYDG6X) |
 | I2S HiFi DAC HAT | PCM5122/HiFi audio output through RCA or headphone output | [InnoMaker HiFi DAC HAT](https://www.amazon.ca/dp/B07D13QWV9?ref=ppx_yo2ov_dt_b_fed_asin_title) |
 
-Additional components:
+#### Additional Components
 
-- Raspberry Pi 3B
-- MFRC522/RC522 RFID reader
-- Four normally-open momentary buttons
-- Shuffle-status LED and resistor
-- PCF8591 I2C ADC module
-- 10 kΩ-style audio potentiometer
-- Male/female jumper wires and GPIO ribbon cable
-- 3.3 V-compatible wiring for the RC522 and PCF8591
-- Powered speakers or amplifier
-- RCA or 3.5 mm audio wiring
-- MicroSD card
-- Raspberry Pi 5 V power supply
-- Enclosure, standoffs, ventilation, and strain relief
+| Item | Quantity | Purpose |
+|---|---:|---|
+| Raspberry Pi 3B | 1 | Runs the player, RFID reader, controls, SQLite database, and MPV |
+| MFRC522/RC522 RFID reader | 1 | Reads RFID tag IDs over SPI |
+| Normally-open momentary buttons | 4 | Play/pause, next, previous, and shuffle |
+| Shuffle-status LED | 1 | Indicates whether shuffle is enabled |
+| LED resistor | 1 | Limits shuffle LED current to a safe GPIO-compatible level |
+| PCF8591 I2C ADC module | 1 | Reads the potentiometer position with AIN0 |
+| Audio potentiometer | 1 | Controls MPV software volume |
+| Male/female jumper wires | 1 set | Connects modules and controls during breadboard testing |
+| GPIO ribbon cable | 1 | Connects the GPIO breakout HAT to the Pi header if the HAT cannot stack directly |
+| Powered speakers or amplifier | 1 | Converts the DAC audio output to audible sound |
+| RCA or 3.5 mm audio cable | 1 | Carries audio from the DAC to speakers/amplifier |
+| MicroSD card | 1 | Holds Raspberry Pi OS, project code, SQLite, logs, and music |
+| Raspberry Pi 5 V power supply | 1 | Supplies the Pi according to its recommended current requirement |
+| Enclosure | 1 | Protects the Pi, breakout board, DAC, wiring, controls, and buttons |
+| Standoffs and mounting hardware | 1 set | Separates and mechanically supports stacked boards and the enclosure |
+| Ventilation hardware | As needed | Keeps the Pi and DAC within safe operating temperatures |
+| Wire strain relief | As needed | Reduces stress on solder joints and module connectors |
 
 See [docs/GPIO_PINOUT.md](docs/GPIO_PINOUT.md) for the verified BCM and physical pin assignments.
 
-### Equipment Used
+#### Equipment
 
-- Raspberry Pi 3B
-- Raspberry Pi OS Lite
-- RC522 RFID reader over SPI
-- HCDC GPIO terminal breakout HAT
-- PCF8591 I2C ADC using AIN0
-- BusBoard SB5 snappable solderable breadboards
-- MPV 0.37+
-- PCM5122 I2S DAC HAT
-- Python 3 virtual environment
-- SQLite 3
-- MPV Unix IPC socket for hardware controls
+| Item | Purpose |
+|---|---|
+| Helping-hand soldering station | Holds and magnifies parts during soldering |
+| Soldering iron and solder | Creates permanent electrical connections |
+| Wire strippers/cutters | Prepares jumper, module, and panel wires |
+| Multimeter | Checks continuity, supply voltage, ground, and short circuits |
+| Raspberry Pi power supply | Powers the Pi during assembly and testing |
+| Screwdriver set | Installs the Pi, breakout board, DAC, and enclosure hardware |
+| Computer with SSH | Runs software setup and serves as the build documentation terminal |
+| Raspberry Pi OS Lite | Operating system for the player |
+| Python 3 virtual environment | Isolates project Python dependencies |
+| MPV | Plays MP3 and FLAC audio through the DAC |
+| SQLite 3 | Stores and inspects RFID tag-to-album mappings |
 
 ## Recommended Flow for Building This Project
 
@@ -234,6 +244,73 @@ sudo raspi-config nonint do_i2c 0
 ```
 
 MPV provides audio decoding, playlist control, and its Unix IPC socket. SQLite is used for tag mappings and is bundled into Python, although the `sqlite3` CLI is useful for inspection and backup. Mutagen reads supported audio metadata for track ordering. `mfrc522`, `RPi.GPIO`, and `smbus-cffi` provide RFID, GPIO button/LED, and PCF8591 access.
+
+## Uploading Music and Updating Mappings
+
+Stop the player before changing music files or the library database:
+
+```bash
+sudo systemctl stop rfid-player.service
+```
+
+From a local computer, upload one file with `scp`:
+
+```bash
+scp "/local/path/track.flac" neonkon@PI_HOSTNAME:/home/neonkon/Music/
+```
+
+Upload an entire album directory:
+
+```bash
+scp -r "/local/path/Album Name" neonkon@PI_HOSTNAME:/home/neonkon/Music/
+```
+
+For resumable or incremental uploads, use `rsync`:
+
+```bash
+rsync -avP "/local/path/Album Name/" \
+  neonkon@PI_HOSTNAME:/home/neonkon/Music/Album\ Name/
+```
+
+Replace `PI_HOSTNAME` with the Pi hostname or IP address and replace `/local/path` with the computer-side album location.
+
+On the Pi, inspect the uploaded files and register an album:
+
+```bash
+cd ~/Offline_RFID_Music_Player
+source venv/bin/activate
+
+python3 src/multi_tag_rfid_playlist_controls.py \
+  --register RFID_TAG_ID \
+  /home/neonkon/Music/Album\ Name
+
+cat "/home/neonkon/Music/Album Name/tracklist.txt"
+```
+
+`--register` calls `register_tag()` from `src/rfid_library.py`. It:
+
+- Normalizes decimal or hexadecimal RFID serial input.
+- Creates a `content` row for the album directory.
+- Creates or refreshes `<album-directory>/tracklist.txt`.
+- Creates or updates `tag_mappings` for the unique tag ID.
+- Reuses an existing content row when the same directory is registered again.
+
+Supported tracklist formats are MP3, FLAC, M4A, WAV, and OGG.
+
+Clear the entire library before rebuilding a small test collection:
+
+```bash
+python3 src/multi_tag_rfid_playlist_controls.py --clear-library
+```
+
+`--clear-library` calls `clear_library()` and removes `tag_mappings`, `content_entries`, and `content` rows while preserving the SQLite schema.
+
+Restart the player after the files and mappings are ready:
+
+```bash
+sudo systemctl start rfid-player.service
+sudo systemctl status rfid-player.service
+```
 
 ## Runtime and RFID Mapping
 
