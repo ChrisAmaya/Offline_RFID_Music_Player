@@ -1,7 +1,7 @@
 # RFID/CD Music Player - Project Logbook
 
 **Project Start Date:** April 12, 2026  
-**Last Updated:** September 7, 2026
+**Last Updated:** November 19, 2026
 **Status:** Phase 4 In Progress - Verified RFID-triggered mpv playback with physical Play/Pause button control through the HiFiBerry DAC
 
 ---
@@ -761,5 +761,18 @@ This is a planning note only. No runtime code changes are being made yet.
   7. Expand the schema and mappings only after the single-album path is reliable.
 - Jellyfin is likely the cleaner first integration target because it has an open API and well-documented media item model. Plex remains viable, but its authentication and API behavior should be evaluated separately.
 
+### **RC522 Soldering and Service Pause During Rewiring (November 19, 2026)**
+
+- Soldered the RC522 wiring onto the new breakout setup and confirmed the reader initializes and reads RFID tags using `sandbox/test_rfid_quick.py`.
+- Stopped the automatic player service during the hardware transition to prevent it from claiming GPIO/SPI resources while wiring was being changed:
+  ```bash
+  sudo systemctl stop rfid-player.service
+  ```
+- Verified systemd reported the service as stopped successfully. This was a temporary stop for rewiring; it did not disable the service from starting at boot.
+- After wiring tests are complete, the service can be started again with:
+  ```bash
+  sudo systemctl start rfid-player.service
+  ```
+
 **End of Logbook Entry**  
-*Next update expected: After completing startup and shutdown testing or configuring the future media server*
+*Next update expected: After completing startup/shutdown tests with the rewired setup*

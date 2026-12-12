@@ -1,23 +1,243 @@
 # Offline RFID Music Player
 
-An offline Raspberry Pi 3B music player that maps RFID tags to local album playlists and plays them through mpv.
+## Summary of This Project
 
-## Features
+This project turns RFID tags into physical album and playlist selectors for an offline Raspberry Pi music system.
 
-- RFID tag-to-album mapping stored in SQLite
-- Automatic `tracklist.txt` generation from audio metadata
-- Alphabetical fallback ordering when track metadata is unavailable
-- mpv playback through the HiFiBerry DAC at 48 kHz
-- Play/pause, next, previous, and shuffle buttons
-- Shuffle status LED
-- PCF8591 potentiometer volume control
-- Album switching while playback is active
-- Infinite playlist looping
-- Offline operation
+The Raspberry Pi reads RFID tags, looks up the tag in a SQLite database, creates or refreshes an album `tracklist.txt`, and plays MP3/FLAC local files through mpv. Physical controls provide play/pause, next, previous, shuffle, shuffle-status indication, and potentiometer volume control.
 
-## Runtime
+The core player and hardware controls have been tested together. MP3 and FLAC playback, RFID switching, all four buttons, the shuffle LED, the potentiometer, playlist looping, and systemd startup have been verified during development.
 
-Start the player:
+This is deliberately a local-media player. It does not support CD playback or a display. Jellyfin/Plex integration is a future possibility, not a current feature.
+
+## Who This Project Is Best Suited For
+
+This project is a good fit if you:
+
+- Want to move away from Spotify or another recurring streaming subscription as your main listening interface.
+- Already own or legally obtain local MP3/FLAC files.
+- Want a physical object or card to trigger an album or playlist.
+- Enjoy Raspberry Pi Linux, GPIO wiring, soldering, and a self-contained home audio project.
+- Are comfortable testing hardware one component at a time.
+
+This project is less suitable if you need phone/app control, streaming-account integration, automatic internet metadata, or a graphical display.
+
+## Things You Need for This Project
+
+### Music Files
+
+Supply the local music yourself. You can obtain it by:
+
+- Ripping CDs you own.
+- Downloading tracks you are legally entitled to use.
+- Exporting files from an existing local library or legitimate download source.
+
+Place each album in a separate directory. For example:
+
+```text
+/home/neonkon/Music/Mac Miller - Circles
+/home/neonkon/Music/mac-miller-swimming
+```
+
+The tracklist generator supports MP3, FLAC, M4A, WAV, and OGG files.
+
+### Bill of Materials
+
+| Item | Purpose | Reference |
+|---|---|---|
+| Helping-hand soldering station | Holds parts and magnifies work during soldering | [ZEMBSOYA soldering station](https://www.amazon.ca/dp/B0GYS8CV3F) |
+| Snappable solderable breadboards | Solderable power-distribution sections for a permanent breadboard-style build | [BusBoard SB5](https://www.amazon.ca/dp/B01FL0CYRU) |
+| 40-pin GPIO terminal breakout HAT | Exposes GPIO, 3.3 V, 5 V, GND, and status LEDs through screw terminals | [RPi GPIO breakout HAT](https://www.amazon.ca/dp/B08RDYDG6X) |
+| I2S HiFi DAC HAT | PCM5122/HiFi audio output through RCA or headphone output | [InnoMaker HiFi DAC HAT](https://www.amazon.ca/dp/B07D13QWV9?ref=ppx_yo2ov_dt_b_fed_asin_title) |
+
+Additional components:
+
+- Raspberry Pi 3B
+- MFRC522/RC522 RFID reader
+- Four normally-open momentary buttons
+- Shuffle-status LED and resistor
+- PCF8591 I2C ADC module
+- 10 kΩ-style audio potentiometer
+- Male/female jumper wires and GPIO ribbon cable
+- 3.3 V-compatible wiring for the RC522 and PCF8591
+- Powered speakers or amplifier
+- RCA or 3.5 mm audio wiring
+- MicroSD card
+- Raspberry Pi 5 V power supply
+- Enclosure, standoffs, ventilation, and strain relief
+
+See [docs/GPIO_PINOUT.md](docs/GPIO_PINOUT.md) for the verified BCM and physical pin assignments.
+
+### Equipment Used
+
+- Raspberry Pi 3B
+- Raspberry Pi OS Lite
+- RC522 RFID reader over SPI
+- HCDC GPIO terminal breakout HAT
+- PCF8591 I2C ADC using AIN0
+- BusBoard SB5 snappable solderable breadboards
+- MPV 0.37+
+- PCM5122 I2S DAC HAT
+- Python 3 virtual environment
+- SQLite 3
+- MPV Unix IPC socket for hardware controls
+
+## Recommended Flow for Building This Project
+
+Build and validate in stages so wiring faults remain easy to isolate.
+
+### 1. Test each component on a breadboard
+
+- Verify that the Raspberry Pi boots.
+- Test RC522 SPI tag reads.
+- Test each button independently.
+- Test I2C and potentiometer values.
+- Test the shuffle LED.
+- Test MP3 and FLAC playback through the DAC.
+
+### 2. Test the full system on a breadboard
+
+- Scan one mapped tag.
+- Verify Play/Pause, Next, Previous, and Shuffle.
+- Verify that shuffle and the shuffle LED agree.
+- Turn the potentiometer and verify volume changes.
+- Scan another mapped tag and verify album switching.
+- Verify that the playlist loops after the final track.
+
+### 3. Test each component after soldering
+
+- Work on one subsystem at a time.
+- Repeat the same standalone test used during breadboard assembly.
+- Check polarity, continuity, GND, 3.3 V, 5 V, and the exact module pinout before applying power.
+
+### 4. Test the full system after soldering
+
+- Start the player manually before enabling systemd.
+- Confirm shutdown cleanup and that no orphan mpv processes remain.
+- Confirm systemd starts the player after reboot.
+- Verify buttons, LED, volume, RFIDs, and album switching work unattended.
+
+## Wiring Guide for Breadboard
+
+Use the 40-pin breakout/ribbon setup to keep GPIO labels visible.
+
+- RC522 power: 3.3 V and GND only.
+- RC522 SDA/SS: BCM GPIO 8 / physical pin 24.
+- RC522 SCK: BCM GPIO 11 / physical pin 23.
+- RC522 MOSI: BCM GPIO 10 / physical pin 19.
+- RC522 MISO: BCM GPIO 9 / physical pin 21.
+- RC522 RST: BCM GPIO 25 / physical pin 22.
+- Buttons: one terminal to GND and the other to its configured GPIO.
+- Shuffle LED: GPIO 27 / physical pin 13 through an appropriate resistor.
+- PCF8591 SDA: BCM GPIO 2 / physical pin 3.
+- PCF8591 SCL: BCM GPIO 3 / physical pin 5.
+- PCF8591 AIN0: potentiometer center/wiper; verify VCC/GND polarity on the exact module.
+
+Standalone component tests:
+
+- [RFID quick test](sandbox/test_rfid_quick.py)
+- [Button test](sandbox/test_buttons.py)
+- [Potentiometer test](sandbox/test_potentiometer.py)
+- [Button and LED integration test](sandbox/test_button_led_integration.py)
+
+## Wiring Guide for Soldering
+
+- Power down the Pi and disconnect all power sources before soldering.
+- Use snappable solderable breadboards for shared 3.3 V, 5 V, and GND wiring and keep those rails physically separate.
+- Use the GPIO terminal breakout HAT to expose the Pi GPIO terminals cleanly; it is also useful for inspection and maintenance.
+- Match signals by BCM GPIO and physical pin number. Do not confuse RC522 `SDA/SS` with I2C `SDA`.
+- Label GND, 3.3 V, 5 V, SPI, I2C, and signal wires consistently.
+- Add strain relief and locking connectors where possible.
+- Verify continuity and shorts before installing the DAC or applying power.
+
+## How the Code Works
+
+The normal runtime is `src/multi_tag_rfid_playlist_controls.py`:
+
+```text
+RFID tag
+  -> multi_tag_rfid_playlist_controls.py
+  -> rfid_library.py tag lookup
+  -> album directory + tracklist.txt
+  -> rfid_playlist_controls.py
+  -> mpv through /tmp/rfid-mpv.sock
+  -> HiFi DAC / powered speakers
+```
+
+### Source Modules
+
+- `src/multi_tag_rfid_playlist_controls.py`: Main executable. Initializes the RC522, waits for tags continuously, switches album sessions, and cleans up hardware on exit.
+- `src/rfid_library.py`: SQLite library operations. Normalizes decimal/hex tag IDs, registers tags to album directories, creates tracklists, and refreshes stale tracklists.
+- `src/album_tracklist.py`: Discovers supported MP3/FLAC/M4A/WAV/OGG files and orders tracks using metadata track numbers, then filename fallback.
+- `src/rfid_playlist_controls.py`: Starts MPV, initializes buttons/LED/potentiometer hardware, and owns the active player session.
+- `src/mpv_button_controller.py`: Sends newline-delimited JSON IPC commands to the running MPV process over a Unix socket.
+- `src/button_handler.py`: Polls BCM GPIO pins for active-low button presses and applies debouncing.
+- `src/led_handler.py`: Registers and controls named LEDs; currently used for shuffle state.
+- `src/potentiometer_handler.py`: Polls the PCF8591 over I2C and converts ADC values to 0-100% volume callbacks.
+
+### Configuration and Data
+
+- `config/gpio_config.py`: Source of GPIO BCM pins, physical BOARD pin equivalents, I2C address/bus, and shuffle LED pin.
+- `config/database_config.py`: Path and schema constants for SQLite data.
+- `config/logging_config.py`: 2 MB rotating log file settings with 5 backups.
+- `data/rfid_library.db`: Runtime SQLite database containing content paths and tag mappings. It is local Pi state and should be backed up before replacement or reimage work.
+
+### Tests and Diagnostics
+
+- `tests/`: Automated software regression tests that run without requiring physical hardware for mocked/tested behavior.
+- `sandbox/`: Raspberry Pi hardware diagnostics. Run these individually before the main player when testing or debugging components.
+- `docs/`: Public setup, architecture, and pinout documentation.
+- `systemd/rfid-player.service`: Optional boot-time launcher for the main Python executable.
+- `hardware/`: Breadboard and soldering layout notes.
+
+### How Subfolders Are Used
+
+- Use `src/` for application code only.
+- Use `config/` for shared hardware/database/logging settings.
+- Use `sandbox/` for hardware testing or temporary experiments, not boot-time execution.
+- Use `tests/` for repeatable software tests.
+- Use `docs/` for build and maintenance instructions.
+- Use `systemd/` for the installed service unit.
+- Use `data/` for runtime SQLite state and local database backups.
+
+## Python and System Dependencies
+
+Python packages:
+
+```text
+mfrc522==0.0.7
+RPi.GPIO==0.7.0
+smbus-cffi
+mutagen==1.46.0
+```
+
+Install the Python packages in the virtual environment:
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
+
+System packages/tools used by the project:
+
+```bash
+sudo apt update
+sudo apt install mpv sqlite3 python3-venv python3-dev python3-rpi.gpio unzip
+```
+
+Enable interfaces before testing hardware:
+
+```bash
+sudo raspi-config nonint do_spi 0
+sudo raspi-config nonint do_i2c 0
+```
+
+MPV provides audio decoding, playlist control, and its Unix IPC socket. SQLite is used for tag mappings and is bundled into Python, although the `sqlite3` CLI is useful for inspection and backup. Mutagen reads supported audio metadata for track ordering. `mfrc522`, `RPi.GPIO`, and `smbus-cffi` provide RFID, GPIO button/LED, and PCF8591 access.
+
+## Runtime and RFID Mapping
+
+Start the player manually:
 
 ```bash
 python3 src/multi_tag_rfid_playlist_controls.py
@@ -27,58 +247,73 @@ Register a tag to an album directory:
 
 ```bash
 python3 src/multi_tag_rfid_playlist_controls.py \
-  --register 1053655409858 \
-  /home/neonkon/Music/mac-miller-swimming
+  --register TAG_ID \
+  /home/neonkon/Music/ALBUM_DIRECTORY
 ```
 
-Registration creates or refreshes the album's `tracklist.txt` and stores the mapping in `data/rfid_library.db`.
+Decimal and colon-separated hexadecimal RFID values are accepted. Registration creates or refreshes `tracklist.txt` and supports MP3 and FLAC plus M4A, WAV, and OGG discovery.
 
-## Project Structure
-
-```text
-config/
-  gpio_config.py             Shared BCM and BOARD pin configuration
-  database_config.py         SQLite database paths
-src/
-  multi_tag_rfid_playlist_controls.py  Main RFID runtime
-  rfid_library.py            Tag mappings and tracklist generation
-  rfid_playlist_controls.py  mpv and hardware-control session
-  mpv_button_controller.py   mpv JSON IPC transport
-  album_tracklist.py         Metadata-based track ordering
-  button_handler.py          Debounced button polling
-  led_handler.py             Shuffle LED control
-  potentiometer_handler.py   PCF8591 volume input
-sandbox/
-  Hardware and mapping diagnostics
-tests/
-  Software regression tests
-data/rfid_library.db          Runtime tag-to-album database
-docs/
-  Setup and hardware documentation
-systemd/
-  rfid-player.service         Automatic startup definition
-```
-
-## Setup
+Clear all mappings before rebuilding a small library:
 
 ```bash
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-sudo apt update
-sudo apt install mpv unzip
+python3 src/multi_tag_rfid_playlist_controls.py --clear-library
 ```
 
-See [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md) for setup and [docs/GPIO_PINOUT.md](docs/GPIO_PINOUT.md) for verified pin assignments.
+## Automatic Startup
+
+Install the systemd unit after the virtual environment and hardware dependencies are ready:
+
+```bash
+sudo cp systemd/rfid-player.service /etc/systemd/system/rfid-player.service
+sudo systemctl daemon-reload
+sudo systemctl enable rfid-player.service
+sudo systemctl start rfid-player.service
+```
+
+Check status and logs:
+
+```bash
+sudo systemctl status rfid-player.service
+sudo journalctl -u rfid-player.service -f
+```
 
 ## Testing
 
+Run software regression tests from the project root:
+
 ```bash
+source venv/bin/activate
 python3 -m unittest discover -s tests -p 'test_*.py'
 ```
 
-Hardware diagnostics in `sandbox/` require the Raspberry Pi and connected hardware.
+Hardware tests require the Raspberry Pi and connected hardware:
+
+```bash
+python3 sandbox/test_rfid_quick.py
+python3 sandbox/test_buttons.py
+python3 sandbox/test_potentiometer.py
+python3 sandbox/test_button_led_integration.py
+```
+
+Stop the systemd player before hardware tests so two processes do not initialize the same GPIO or RFID hardware:
+
+```bash
+sudo systemctl stop rfid-player.service
+```
+
+## Potential Improvements
+
+- Add a custom PCB or enclosure-mounted connector board.
+- Add a safe shutdown switch and compatible power-management board.
+- Add RFID mapping management instead of manual CLI/database operations.
+- Add album art or an optional display.
+- Add remote music-server support through Jellyfin or Plex.
+- Add local backup/restore tooling for `data/rfid_library.db`.
+- Improve recovery if MPV or the DAC becomes unavailable.
+- Add per-album metadata and cover-art support beyond filenames and track numbers.
+
+The custom PCB was intentionally avoided: snappable solderable breadboards and a GPIO breakout provide a simpler, repairable transition from breadboard testing to permanent wiring.
 
 ## Scope
 
-This project intentionally does not support CD playback or a display. The current scope is local audio, RFID, physical controls, and the HiFiBerry output.
+This project does not support CD playback or a display. The current scope is local-audio RFID playback for MP3, FLAC, M4A, WAV, and OGG files.

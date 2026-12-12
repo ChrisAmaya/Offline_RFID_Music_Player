@@ -14,7 +14,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from src.rfid_library import normalize_tag_id, playlist_for_tag, register_tag
 
-DEFAULT_ALBUM = Path.home() / "Music" / "Mac Miller"
+DEFAULT_ALBUM = Path.home() / "Music" / "mac-miller-swimming"
 
 
 def main() -> int:
